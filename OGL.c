@@ -14,7 +14,7 @@
 #include "Camera/include/Camera.h"
 #include "Spline/include/SplineRuntime.h"
 
-#define USE_CAMERA_EDITOR
+// #define USE_CAMERA_EDITOR
 
 #ifdef USE_CAMERA_EDITOR
     #include "Editor/include/SplineEditor.h"
