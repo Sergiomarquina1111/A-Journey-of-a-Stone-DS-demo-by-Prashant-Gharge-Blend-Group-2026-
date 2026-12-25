@@ -64,9 +64,6 @@ void IMGUI_DISPLAY(void)
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
-    // Renders the tree editor panel AND calls drawTree()
-    getTreesInScene();
-
     ImGui::Render();
     ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
 }

@@ -9,7 +9,6 @@
 #include "../../ImGUI/imgui_impl_opengl2.h"
 
 extern HWND ghwnd;
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 #ifdef __cplusplus
 extern "C" {

@@ -13,8 +13,41 @@
 #include "Timer/include/Timer.h"
 #include "Camera/include/Camera.h"
 #include "Spline/include/SplineRuntime.h"
+#include "Objects/00-include/PSGE_OBJHEADERS.h"
+
+DrawObjectFunc drawObjects[]     = 
+{ 
+	drawTree, 
+	drawStone, 
+	grassBlade, 
+	grassGrid 
+};
+
+UpdateObjectFunc updateObjects[] = 
+{ 
+	updateTree, 
+	updateStone, 
+	updateGrassBlade, 
+	updateGrassGrid 
+};
+
+#ifdef USE_OBJECT_EDITOR
+ObjectPanelFunc panelObjects[]   = 
+{ 
+	getTreesInScene, 
+	NULL, 
+	NULL, 
+	getGrassInScene 
+};
+#endif
+
+int numDrawObjects = sizeof(drawObjects) / sizeof(drawObjects[0]);
 
 // #define USE_CAMERA_EDITOR
+
+#define USE_IMGUI
+
+#define USE_CAMERA_EDITOR
 
 #ifdef USE_CAMERA_EDITOR
     #include "Editor/include/SplineEditor.h"
@@ -22,6 +55,9 @@
     SplinePlayer g_standaloneQueue;
 #endif
 
+#ifdef USE_IMGUI
+	extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+#endif
 
 // link with opengl import library
 #pragma comment(lib, "opengl32.lib")
@@ -53,7 +89,8 @@ Camera camera;
 //==========================================
 
 // Entry-Point Function
-int WINAPI WinMain(
+int WINAPI WinMain
+(
 	HINSTANCE hInstance,
 	HINSTANCE hPrevInstance,
 	LPSTR lpszCmdLine,
@@ -207,7 +244,7 @@ LRESULT CALLBACK WndProc(
 
 	// ImGUI CallBack
 	// Give ImGui first dibs on processing window messages (mouse, keyboard, etc.)
-	#ifdef USE_CAMERA_EDITOR
+	#ifdef USE_IMGUI
 		if (ImGui_ImplWin32_WndProcHandler(ghwnd, iMsg, wParam, lParam))
 			return true;
 	#endif
@@ -400,14 +437,36 @@ int initialize(void)
 	GetClientRect(ghwnd, &client);
 	resize(client.right - client.left, client.bottom - client.top);
 
-	#ifdef USE_CAMERA_EDITOR
-		IMGUI_INIT(ghwnd);
-	#else
-		if (bSplineLibLoadFromFile("Splines.txt") == TRUE)
+	// rebuildSplineTree();
+
+	#ifdef USE_OBJECT_EDITOR
+		ObjectEditor_Init(ghwnd);
+
+		for (int i = 0; i < numDrawObjects; i++)
 		{
-			vSplineQueueStartFromLib(&g_standaloneQueue);
+			ObjectEditor_Register(drawObjects[i], updateObjects[i], panelObjects[i], 1, 1);
+		}
+
+		// Auto-load saved transforms and update flags if the file exists
+		if (ObjectEditor_LoadFromFile("objects_scene.txt"))
+		{
+			fprintf(gpFile, "ObjectEditor: Loaded objects_scene.txt\n");
+		}
+		else
+		{
+			fprintf(gpFile, "ObjectEditor: No objects_scene.txt loaded (using defaults)\n");
 		}
 	#endif
+
+
+	// #ifdef USE_CAMERA_EDITOR
+	// 	IMGUI_INIT(ghwnd);
+	// #else
+	// 	if (bSplineLibLoadFromFile("Splines.txt") == TRUE)
+	// 	{
+	// 		vSplineQueueStartFromLib(&g_standaloneQueue);
+	// 	}
+	// #endif
 
 	return 0;
 }
@@ -423,17 +482,12 @@ void resize(int width, int height)
     glLoadIdentity();
     glViewport(0, 0, (GLsizei)width, (GLsizei)height);
 
-    gluPerspective(camera.fFov, camera.fAspectRatio, camera.fNearZ, camera.fFarZ);
+    gluPerspective(camera.fFov, camera.fAspectRatio, camera.fNearZ, 8000.0f);
 }
 
 void render(void)
 {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    // Update Projection (supports dynamic keyframe FOV)
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    gluPerspective(camera.fFov, camera.fAspectRatio, camera.fNearZ, camera.fFarZ);
 
     // Cube Transformation
     glMatrixMode(GL_MODELVIEW);
@@ -443,63 +497,32 @@ void render(void)
     vCameraApply(&camera);
     //==========================================
 
-	glPushMatrix();
-
 	glTranslatef(0.0f, 0.0f, -3.0f);
-	glRotatef(angleCube, 1.0f, 1.0f, 1.0f);
-	glScalef(0.750f, 0.750f, 0.750f);
 
-	glBegin(GL_QUADS);
+	#ifdef USE_OBJECT_EDITOR
+		// Renders all registered objects with their saved transforms from the Object Editor
+		ObjectEditor_RenderScene();
 
-	// 1. Front Face
-	glColor3f(1.0f, 0.0f, 0.0f);
-	glVertex3f(1.0f, 1.0f, 1.0f);
-	glVertex3f(-1.0f, 1.0f, 1.0f);
-	glVertex3f(-1.0f, -1.0f, 1.0f);
-	glVertex3f(1.0f, -1.0f, 1.0f);
+		// Draw the ImGui Object Editor UI overlay on top
+		ObjectEditor_RenderUI();
+	#else
+		// Non-editor build: render every object in drawObjects[] with default transforms
+		float defaultScale[3]     = { 1.0f, 1.0f, 1.0f };
+		float defaultTranslate[3] = { 0.0f, 0.0f, 0.0f };
+		float defaultRotate[3]    = { 0.0f, 0.0f, 0.0f };
 
-	// 2. Right Face
-	glColor3f(0.0f, 0.0f, 1.0f);
-	glVertex3f(1.0f, 1.0f, -1.0f);
-	glVertex3f(1.0f, 1.0f, 1.0f);
-	glVertex3f(1.0f, -1.0f, 1.0f);
-	glVertex3f(1.0f, -1.0f, -1.0f);
-
-	// 3. Back Face
-	glColor3f(1.0f, 1.0f, 0.0f);
-	glVertex3f(1.0f, 1.0f, -1.0f);
-	glVertex3f(-1.0f, 1.0f, -1.0f);
-	glVertex3f(-1.0f, -1.0f, -1.0f);
-	glVertex3f(1.0f, -1.0f, -1.0f);
-
-	// 4. Left Face
-	glColor3f(1.0f, 0.0f, 1.0f);
-	glVertex3f(-1.0f, 1.0f, 1.0f);
-	glVertex3f(-1.0f, 1.0f, -1.0f);
-	glVertex3f(-1.0f, -1.0f, -1.0f);
-	glVertex3f(-1.0f, -1.0f, 1.0f);
-
-	// 5. Top Face
-	glColor3f(0.0f, 1.0f, 0.0f);
-	glVertex3f(1.0f, 1.0f, -1.0f);
-	glVertex3f(-1.0f, 1.0f, -1.0f);
-	glVertex3f(-1.0f, 1.0f, 1.0f);
-	glVertex3f(1.0f, 1.0f, 1.0f);
-
-	// 6. Bottom Face
-	glColor3f(1.0f, 0.5f, 0.0f);
-	glVertex3f(1.0f, -1.0f, 1.0f);
-	glVertex3f(-1.0f, -1.0f, 1.0f);
-	glVertex3f(-1.0f, -1.0f, -1.0f);
-	glVertex3f(1.0f, -1.0f, -1.0f);
-
-	glEnd();
-
-	glPopMatrix();
-
-	#ifdef USE_CAMERA_EDITOR
-		IMGUI_DISPLAY();
+		for (int i = 0; i < numDrawObjects; i++)
+		{
+			if (drawObjects[i] != NULL)
+			{
+				drawObjects[i](defaultScale, defaultTranslate, defaultRotate, 0);
+			}
+		}
 	#endif
+
+	// #ifdef USE_CAMERA_EDITOR
+	// 	IMGUI_DISPLAY();
+	// #endif
 
 	SwapBuffers(ghdc);
 }
@@ -509,10 +532,21 @@ void update(void)
     UpdateTimer(&g_timer);
     float fDeltaTime = TIMER_GET_DELTA(&g_timer);
 
-    // Frame-rate independent cube rotation (48 deg/sec)
-    angleCube += 48.0f * fDeltaTime;
-    if (angleCube >= 360.0f)
-        angleCube -= 360.0f;
+    #ifdef USE_OBJECT_EDITOR
+        ObjectEditor_Update(fDeltaTime);
+    #else
+        float defaultScale[3]     = { 1.0f, 1.0f, 1.0f };
+        float defaultTranslate[3] = { 0.0f, 0.0f, 0.0f };
+        float defaultRotate[3]    = { 0.0f, 0.0f, 0.0f };
+
+        for (int i = 0; i < numDrawObjects; i++)
+        {
+            if (updateObjects[i] != NULL)
+            {
+                updateObjects[i](defaultScale, defaultTranslate, defaultRotate, fDeltaTime);
+            }
+        }
+    #endif
 
     #ifdef USE_CAMERA_EDITOR
         vCameraUpdate(&camera, fDeltaTime);
@@ -530,11 +564,19 @@ void update(void)
 
 void uninitialize(void)
 {
-	#ifdef USE_CAMERA_EDITOR
-		IMGUI_UNINIT();
-	#else
-		vSplinePlayerStop(&g_standaloneQueue);
+	// Clean up procedural tree mesh memory
+    freeSplineTree();
+
+	#ifdef USE_OBJECT_EDITOR
+		// Shut down ImGui and its Win32/OpenGL2 backends
+		ObjectEditor_Shutdown();
 	#endif
+
+	// #ifdef USE_CAMERA_EDITOR
+	// 	IMGUI_UNINIT();
+	// #else
+	// 	vSplinePlayerStop(&g_standaloneQueue);
+	// #endif
 
 	// ================CAMERA===================
 	CAMERA_CLEANUP();

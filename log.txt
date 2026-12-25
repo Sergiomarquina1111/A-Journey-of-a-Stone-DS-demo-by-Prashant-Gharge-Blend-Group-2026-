@@ -2,6 +2,7 @@ PSG-Program Started Successfully
 PSG-Program Initialised all members of "wndClass"
 PSG-Program registered "wndClass"
 PSG-Window Created Successfully
+ObjectEditor: Loaded objects_scene.txt
 PSG:WinMain(): "initialise()" Function Succeded!
 PSG-Program Showing Window
 PSG-Update Window called, executing message loop

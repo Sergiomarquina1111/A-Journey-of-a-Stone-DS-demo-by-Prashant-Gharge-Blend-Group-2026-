@@ -11,7 +11,9 @@
 #include <gl/GL.h>
 #include <gl/GLU.h>
 
-#include "../includes/PSGE_OBJHEADERS.h"
+#include "../00-include/PSGE_OBJHEADERS.h"
+
+static float gStoneTime = 0.0f;
 
 static void setBumpColor(double bump)
 {
@@ -149,3 +151,32 @@ void BringMeStone(float* translation, float* scale, float* rotation, float time,
     // Call the function to draw the EmoStone character with the provided parameters
     drawEmoStone(translation, scale, rotation, time, animationState, emotionState, eyeBlink, eyeLook);
 }
+
+void drawStone(float* scale, float* translate, float* rotate, int isEditorRequired)
+{
+    // Default values for the remaining BringMeStone parameters
+    float defaultTime = 0.0f;
+    int defaultAnimationState = 0;
+    int defaultEmotionState = 0;
+    float defaultEyeBlink[2] = { 0.0f, 0.0f };
+    float defaultEyeLook[2] = { 0.0f, 0.0f };
+
+    // Optional: Handle editor-specific behavior if needed
+    if (isEditorRequired)
+    {
+        // Editor logic (e.g., gizmos, selection highlights) can go here
+    }
+
+    // Call BringMeStone (note the parameter order: translation, scale, rotation)
+     BringMeStone(translate, scale, rotate, gStoneTime, defaultAnimationState, defaultEmotionState, defaultEyeBlink, defaultEyeLook);
+}
+
+void updateStone(float* scale, float* translate, float* rotate, float deltaTime)
+{
+    (void)scale;
+    (void)translate;
+    (void)rotate;
+
+    gStoneTime += deltaTime;
+}
+

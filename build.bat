@@ -19,6 +19,10 @@ cl.exe /c /EHsc /std:c++17 /TP /I ImGUI ^
     ImGUI/imgui_impl_opengl2.cpp ^
     ImGUI/imgui_impl_win32.cpp ^
     Editor/SplineEditor.c ^
+    Editor/ObjectTranslator.c ^
+    Objects/Trees/Tree.c ^
+    Objects/Stones/Stone.c ^
+    Objects/GrassBlades/GrassBlades.c ^
     /Fo"intermediate\\"
 
 rc.exe OGL.rc
@@ -35,6 +39,10 @@ link.exe intermediate\OGL.obj ^
     intermediate\imgui_impl_opengl2.obj ^
     intermediate\imgui_impl_win32.obj ^
     intermediate\SplineEditor.obj ^
+    intermediate\ObjectTranslator.obj ^
+    intermediate\Tree.obj ^
+    intermediate\Stone.obj ^
+    intermediate\GrassBlades.obj ^
     User32.lib GDI32.lib OpenGL32.lib Glu32.lib ^
     /SUBSYSTEM:WINDOWS /OUT:bin\OGL2.exe
 

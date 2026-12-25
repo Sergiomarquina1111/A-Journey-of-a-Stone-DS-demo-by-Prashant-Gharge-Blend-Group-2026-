@@ -8,6 +8,14 @@
 
 #include <windows.h>
 #include <stddef.h>
+#include "../Editor/include/ObjectTranslator.h"
+
+
+// Draw function pointer: (scale, translate, rotate, isEditorRequired)
+typedef void (*DrawObjectFunc)(float* scale, float* translate, float* rotate, int isEditorRequired);
+
+// Update function pointer: (scale, translate, rotate, deltaTime)
+typedef void (*UpdateObjectFunc)(float* scale, float* translate, float* rotate, float deltaTime);
 
 #ifdef __cplusplus
 extern "C" {
@@ -127,7 +135,7 @@ extern int            gTreeNeedsRebuild;  // Set to 1 whenever any node/param ch
 // ============================================================
 // Spline Tree Function Prototypes
 // ============================================================
-int      validateRuleString(const char *replacement, int depth, int is3D,
+int validateRuleString(const char *replacement, int depth, int is3D,
                             float yaw, float pitch, float roll,
                             char *outErr, size_t errSize);
 
@@ -135,17 +143,23 @@ TreeMesh buildSplineTreeMesh(const SplineRuleNode *nodes, int nodeCount,
                              int stepsPerSpan, float baseStep,
                              float leafSz, int is3D, int leafMinDepth);
 
-void     rebuildSplineTree(void);
-void     drawTree(float *translate, float *scale, float *rotation);
-void     freeSplineTree(void);
+void  rebuildSplineTree(void);
+void  drawTree(float *scale, float *translate, float *rotation,int isEditorRequired);
+void  freeSplineTree(void);
 
 // =================== EmoStone Character Definitions ===================
+void drawStone(float* scale, float* translate, float* rotate, int isEditorRequired);
 void BringMeStone(float* translation, float* scale, float* rotation, float time, int animationState, int emotionState, float* eyeBlink, float* eyeLook);
 void drawEmoStone(float* translation, float* scale, float* rotation, float time, int animationState, int emotionState, float* eyeBlink, float* eyeLook);
 void drawSphere(float radius, float *translation, float* scale);
 
+void updateTree(float* scale, float* translate, float* rotate, float deltaTime);
+void updateStone(float* scale, float* translate, float* rotate, float deltaTime);
+
+
 // ==============Grass Blade
-typedef struct {
+typedef struct 
+{
     float height;
     float maxWidth;
     float bend;
@@ -158,7 +172,18 @@ typedef struct {
 extern GrassBlade blade;
 
 /* Single function to initialize defaults (if unset) and render the blade */
-void grassBlade(float *translation, float *rotation, float *scale);
+void grassBlade(float *scale, float *translate, float *rotate, int isEditorRequired);
+void grassGrid(float* scale, float* translate, float* rotate, int isEditorRequired);
+void updateGrassBlade(float* scale, float* translate, float* rotate, float deltaTime);
+void updateGrassGrid(float* scale, float* translate, float* rotate, float deltaTime);
+void getGrassInScene(void);
+
+
+// Function pointer array matching:
+// void (*)(float *scale, float *translate, float *rotate, int isEditorRequired)
+extern DrawObjectFunc drawObjects[];
+extern UpdateObjectFunc updateObjects[];
+extern int numDrawObjects;
 
 #ifdef __cplusplus
 }

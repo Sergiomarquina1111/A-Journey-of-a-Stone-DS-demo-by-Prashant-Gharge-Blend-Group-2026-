@@ -481,9 +481,7 @@ static int clampIndex(int idx, int count)
     return idx;
 }
 
-TreeMesh buildSplineTreeMesh(const SplineRuleNode *nodes, int nodeCount,
-                             int stepsPerSpan, float baseStep,
-                             float leafSz, int is3D, int leafMinDepth)
+TreeMesh buildSplineTreeMesh(const SplineRuleNode *nodes, int nodeCount, int stepsPerSpan, float baseStep, float leafSz, int is3D, int leafMinDepth)
 {
     TreeMesh m;
     memset(&m, 0, sizeof(m));
@@ -725,9 +723,70 @@ void freeSplineTree(void)
     memset(&gMesh, 0, sizeof(gMesh));
 }
 
+static void ensureDefaultSplineNodes(void)
+{
+    if (gSplineNodeCount >= 2)
+        return;
+
+    gTreeIs3D         = 1;
+    gTreeBaseStep     = 0.16f;
+    gTreeLeafSize     = 0.18f;
+    gTreeStepsPerSpan = 6;
+    gSplineNodeCount  = 5;
+
+    // P0: Lower wide boughs
+    gSplineNodes[0].pos[0] = 0.0f; gSplineNodes[0].pos[1] = 0.0f; gSplineNodes[0].pos[2] = 0.0f;
+    strcpy(gSplineNodes[0].replacement, "F[+X&X][-X^X]/F[+X\\X]");
+    gSplineNodes[0].localDepth    = 4;
+    gSplineNodes[0].yaw           = 38.0f;
+    gSplineNodes[0].pitch         = 32.0f;
+    gSplineNodes[0].roll          = 45.0f;
+    gSplineNodes[0].stepScale     = 1.1f;
+    gSplineNodes[0].useCustomRule = 1;
+
+    // P1: Mid-lower layer
+    gSplineNodes[1].pos[0] = 0.05f; gSplineNodes[1].pos[1] = 1.3f; gSplineNodes[1].pos[2] = 0.0f;
+    strcpy(gSplineNodes[1].replacement, "F[+X&X][-X^X]\\F[-X/X]");
+    gSplineNodes[1].localDepth    = 4;
+    gSplineNodes[1].yaw           = 35.0f;
+    gSplineNodes[1].pitch         = 30.0f;
+    gSplineNodes[1].roll          = 50.0f;
+    gSplineNodes[1].stepScale     = 0.85f;
+    gSplineNodes[1].useCustomRule = 1;
+
+    // P2: Mid-upper layer
+    gSplineNodes[2].pos[0] = -0.04f; gSplineNodes[2].pos[1] = 2.6f; gSplineNodes[2].pos[2] = 0.0f;
+    strcpy(gSplineNodes[2].replacement, "F[+X&X][-X^X]/F[+X\\X]");
+    gSplineNodes[2].localDepth    = 3;
+    gSplineNodes[2].yaw           = 30.0f;
+    gSplineNodes[2].pitch         = 26.0f;
+    gSplineNodes[2].roll          = 45.0f;
+    gSplineNodes[2].stepScale     = 0.65f;
+    gSplineNodes[2].useCustomRule = 1;
+
+    // P3: Top spire
+    gSplineNodes[3].pos[0] = 0.0f; gSplineNodes[3].pos[1] = 3.8f; gSplineNodes[3].pos[2] = 0.0f;
+    strcpy(gSplineNodes[3].replacement, "F[+X&X][-X^X]");
+    gSplineNodes[3].localDepth    = 3;
+    gSplineNodes[3].yaw           = 22.0f;
+    gSplineNodes[3].pitch         = 20.0f;
+    gSplineNodes[3].roll          = 40.0f;
+    gSplineNodes[3].stepScale     = 0.45f;
+    gSplineNodes[3].useCustomRule = 1;
+
+    // P4: Tip guide pin
+    gSplineNodes[4].pos[0] = 0.0f; gSplineNodes[4].pos[1] = 4.6f; gSplineNodes[4].pos[2] = 0.0f;
+    gSplineNodes[4].useCustomRule = 0;
+
+    gTreeNeedsRebuild = 1;
+}
+
 void rebuildSplineTree(void)
 {
+
     freeSplineTree();
+
+    ensureDefaultSplineNodes(); //
 
     if (gSplineNodeCount < 2)
         return;
@@ -745,74 +804,53 @@ void rebuildSplineTree(void)
     gTreeNeedsRebuild = 0;
 }
 
-void drawTree(float *translate, float *scale, float *rotation)
+void drawTree(float *translate, float *scale, float *rotation, int isEditorRequired)
 {
-    if (gTreeNeedsRebuild || gMesh.segs == NULL)
-        rebuildSplineTree();
+    (void)translate;
+    (void)scale;
+    (void)rotation;
+    (void)isEditorRequired;
 
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
-
-    if (translate != NULL)
-        glTranslatef(translate[0], translate[1], translate[2]);
-
-    if (rotation != NULL)
+    // 1. Draw the live preview tree only when no spawned tree is selected
+    if (gSelectedTreeIdx == -1)
     {
-        glRotatef(rotation[0], 1.0f, 0.0f, 0.0f);
-        glRotatef(rotation[1], 0.0f, 1.0f, 0.0f);
-        glRotatef(rotation[2], 0.0f, 0.0f, 1.0f);
+        if (gTreeNeedsRebuild || gMesh.segs == NULL)
+            rebuildSplineTree();
+
+        float previewColor[3] = { leaf_red, leaf_green, leaf_blue };
+        drawTreeMesh(&gMesh, gTreeTime * 1.1f, 0.0f, 1.750f, previewColor);
     }
 
-    if (scale != NULL)
-        glScalef(scale[0], scale[1], scale[2]);
+    // 2. Draw all spawned trees relative to Object 0's transform
+    for (int i = 0; i < gSpawnedCount; i++)
+    {
+        TreeInstance *inst = &gSpawnedTrees[i];
 
-    float previewColor[3] = { leaf_red, leaf_green, leaf_blue };
+        glPushMatrix();
+        glTranslatef(inst->translate[0], inst->translate[1], inst->translate[2]);
+        glRotatef(inst->rotation[0], 1.0f, 0.0f, 0.0f);
+        glRotatef(inst->rotation[1], 0.0f, 1.0f, 0.0f);
+        glRotatef(inst->rotation[2], 0.0f, 0.0f, 1.0f);
+        glScalef(inst->scale[0], inst->scale[1], inst->scale[2]);
 
-    drawTreeMesh(&gMesh, gTreeTime * 1.1f, 0.0f, 1.750f, previewColor);
+        drawTreeMesh(&inst->mesh, gTreeTime * 1.1f, inst->phase, 1.750f, inst->leafColor);
+        glPopMatrix();
+    }
+}
+
+void updateTree(float *scale, float *translate, float *rotate, float deltaTime)
+{
+    (void)scale;
+    (void)translate;
+    (void)rotate;
+
+    gTreeTime += deltaTime;
 }
 
 // ============================================================
 // ImGui Editor
 // ============================================================
-static void ensureDefaultSplineNodes(void)
-{
-    if (gSplineNodeCount >= 2)
-        return;
 
-    gSplineNodeCount = 3;
-
-    // P0: Base of trunk
-    gSplineNodes[0].pos[0] = 0.0f; gSplineNodes[0].pos[1] = 0.0f; gSplineNodes[0].pos[2] = 0.0f;
-    strcpy(gSplineNodes[0].replacement, "F[+X][-X]");
-    gSplineNodes[0].localDepth    = 2;
-    gSplineNodes[0].yaw           = 25.0f;
-    gSplineNodes[0].pitch         = 20.0f;
-    gSplineNodes[0].roll          = 35.0f;
-    gSplineNodes[0].stepScale     = 1.0f;
-    gSplineNodes[0].useCustomRule = 1;
-
-    // P1: Mid-trunk
-    gSplineNodes[1].pos[0] = 0.3f; gSplineNodes[1].pos[1] = 1.5f; gSplineNodes[1].pos[2] = 0.0f;
-    strcpy(gSplineNodes[1].replacement, "F[+X+X][-X-X]");
-    gSplineNodes[1].localDepth    = 3;
-    gSplineNodes[1].yaw           = 22.0f;
-    gSplineNodes[1].pitch         = 25.0f;
-    gSplineNodes[1].roll          = 40.0f;
-    gSplineNodes[1].stepScale     = 0.85f;
-    gSplineNodes[1].useCustomRule = 0;
-
-    // P2: Crown tip
-    gSplineNodes[2].pos[0] = -0.1f; gSplineNodes[2].pos[1] = 3.0f; gSplineNodes[2].pos[2] = 0.0f;
-    strcpy(gSplineNodes[2].replacement, "F[+X][-X]");
-    gSplineNodes[2].localDepth    = 3;
-    gSplineNodes[2].yaw           = 28.0f;
-    gSplineNodes[2].pitch         = 22.0f;
-    gSplineNodes[2].roll          = 45.0f;
-    gSplineNodes[2].stepScale     = 0.7f;
-    gSplineNodes[2].useCustomRule = 0;
-
-    gTreeNeedsRebuild = 1;
-}
 
 static void copyEditorToInstance(TreeInstance *inst)
 {
@@ -1255,22 +1293,4 @@ void getTreesInScene(void)
         gTreeNeedsRebuild = 1;
     }
 
-    // 1. Draw the live preview tree only when no spawned tree is selected
-    if (gSelectedTreeIdx == -1 && allValid)
-        drawTree(gTreeTranslate, gTreeScale, gTreeRotation);
-
-    // 2. Draw all spawned trees in the scene
-    for (int i = 0; i < gSpawnedCount; i++)
-    {
-        TreeInstance *inst = &gSpawnedTrees[i];
-        glMatrixMode(GL_MODELVIEW);
-        glLoadIdentity();
-        glTranslatef(inst->translate[0], inst->translate[1], inst->translate[2]);
-        glRotatef(inst->rotation[0], 1.0f, 0.0f, 0.0f);
-        glRotatef(inst->rotation[1], 0.0f, 1.0f, 0.0f);
-        glRotatef(inst->rotation[2], 0.0f, 0.0f, 1.0f);
-        glScalef(inst->scale[0], inst->scale[1], inst->scale[2]);
-
-        drawTreeMesh(&inst->mesh, gTreeTime * 1.1f, inst->phase, 1.750f, inst->leafColor);
-    }
 }
